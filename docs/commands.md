@@ -5,7 +5,12 @@ The repository script automates the complete collection. These commands document
 ## Prepare the workspace
 
 ```bash
-mkdir -p _support/{Log,hardware,OS,Network}
+rm -rf _support
+mkdir _support
+mkdir _support/Log
+mkdir _support/hardware
+mkdir _support/OS
+mkdir _support/Network
 ```
 
 ## Hardware information
@@ -14,27 +19,26 @@ mkdir -p _support/{Log,hardware,OS,Network}
 lscpu
 free -m
 lsblk -d
-df -h
 lsusb
-lspci
 ```
 
 - `lscpu` reports processor architecture and virtualization capabilities.
 - `free -m` reports physical and swap memory in MiB.
 - `lsblk -d` lists block devices without expanding partitions.
-- `df -h` reports mounted filesystem usage and remaining capacity.
-- `lsusb` and `lspci` enumerate USB and PCI devices.
+- `lsusb` enumerates connected USB devices.
+
+The laboratory screenshots also demonstrate `df -h` and `lspci` as useful manual checks. They are not included in the original final script.
 
 ## Operating-system information
 
 ```bash
 uname -a
-cat /etc/os-release
-awk -F: '($3 >= 1000 && $1 != "nobody") {print $1, $3, $4, $6, $7}' /etc/passwd
-ps aux
+lsb_release -a
+cut -d: -f1-3 /etc/passwd | grep -Ev '^root'
+ps aux -e
 ```
 
-The UID filter focuses the report on regular login accounts instead of treating every service account as a human user.
+The account command removes the `root` line but can still include system and service accounts. Its output should be interpreted as non-root account entries, not only human login users.
 
 ## Network information
 
@@ -43,10 +47,9 @@ ip addr show
 ip route show
 cat /etc/resolv.conf
 ping -c 4 8.8.8.8
-traceroute 8.8.4.4
 ```
 
-`ping` checks ICMP reachability and round-trip time. `traceroute` records the visible path toward a destination. Either test can be filtered by a firewall, so a timeout is not by itself proof that all network connectivity has failed.
+`ping` checks ICMP reachability and round-trip time. The laboratory screenshots also demonstrate `traceroute 8.8.4.4` manually, but the original script does not automate it. ICMP can be filtered by a firewall, so a timeout is not by itself proof that all network connectivity has failed.
 
 ## Run the collector
 
@@ -55,5 +58,5 @@ chmod u+x scripts/script.sh
 ./scripts/script.sh
 ```
 
-Exit status `0` means the script created the support archive. Exit status `1` indicates that the support directory or archive could not be created. Command errors are redirected into the corresponding output files for review.
+The script uses `set -e`, so a missing required command or another command failure stops execution before archive creation. Review the terminal output, generated files, and archive contents after each successful run.
 

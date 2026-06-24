@@ -9,47 +9,48 @@
 
 ## Overview
 
-This project builds a Bash-based support collector for Linux systems. The script gathers readable log files, hardware details, operating-system information, account and process data, network configuration, and connectivity diagnostics into a structured support directory.
+This project builds a basic Bash support collector for Linux systems. The script copies top-level log files and gathers hardware details, operating-system information, account and process data, network configuration, and a connectivity test into a structured support directory.
 
-The individual commands are first demonstrated manually so their purpose and output can be understood before automation. The final script then runs the same collection workflow consistently, creates a timestamped directory for each execution, and packages the result as a compressed `tar.gz` archive.
+The individual commands are first demonstrated manually so their purpose and output can be understood before automation. The final script runs the original laboratory command sequence, refreshes the fixed `_support` directory, and packages that directory in a timestamped `tar.gz` archive.
 
-From an operational and cybersecurity perspective, the project focuses on repeatable evidence collection, least-privilege handling of logs, clear output organization, and protection of diagnostic data. Support bundles can expose account names, process arguments, routes, DNS settings, and security-relevant logs, so the script applies owner-only permissions and keeps generated archives outside version control.
+From an operational and cybersecurity perspective, the project demonstrates why diagnostic data should be organized and reviewed before sharing. Support bundles can expose account names, process arguments, routes, DNS settings, and security-relevant logs. The repository therefore excludes generated bundles from version control, although the basic script itself does not apply custom file permissions or sanitize collected data.
 
 ## Objectives
 
 - Create a predictable directory structure for Linux diagnostic data.
 - Collect hardware, operating-system, process, account, and network information.
-- Copy only log files readable by the current account and report skipped files.
-- Validate reachability and visible packet paths with ping and traceroute.
-- Package each collection in a uniquely named support archive.
-- Prevent stale data from being mixed across repeated executions.
+- Copy top-level `.log` files available to the account running the script.
+- Record a four-packet ping test to Google Public DNS.
+- Package the collection in an archive whose filename contains a timestamp.
+- Clear the previous working directory before collecting new results.
+- Stop when a required command fails or is unavailable.
 - Explain the sensitivity and evidence limits of the generated bundle.
 
 ## Project Roadmap
 
 | Section | What I configured |
 |---------|-------------------|
-| Workspace and logs | Created the support structure and collected readable logs |
-| Hardware inventory | Captured CPU, memory, storage, filesystem, USB, and PCI data |
+| Workspace and logs | Created the support structure and copied top-level logs |
+| Hardware inventory | Captured CPU, memory, block-device, and USB data |
 | OS inventory | Recorded kernel, distribution, user, and process information |
-| Network diagnostics | Collected interfaces, routes, DNS, ping, and traceroute results |
+| Network diagnostics | Collected interfaces, routes, DNS, and ping results |
 | Bash automation | Combined the collectors into a reusable script |
-| Archive validation | Verified the support tree and timestamped archive workflow |
+| Archive validation | Verified the support tree and timestamped archive filename |
 
 ## Lab Environment
 
-The workflow was demonstrated on a Kali Linux virtual machine. The repository version keeps the same collection goals while adding timestamped runs, clear category folders, restricted output permissions, and a basic archive check.
+The workflow was demonstrated on a Kali Linux virtual machine. The repository preserves the original introductory script and its direct, sequential command structure.
 
 | Component | Description |
 |-----------|-------------|
 | Linux host | Kali Linux training virtual machine |
-| Shell | Bash with a portable `#!/usr/bin/env bash` shebang |
-| Log source | Readable top-level `*.log` files under `/var/log` |
-| Hardware sources | `lscpu`, `free`, `lsblk`, `df`, `lsusb`, and `lspci` |
-| OS sources | `uname`, `/etc/os-release`, `/etc/passwd`, and `ps` |
-| Network sources | `ip`, `/etc/resolv.conf`, `ping`, and `traceroute` |
-| Connectivity targets | Google Public DNS addresses `8.8.8.8` and `8.8.4.4` |
-| Output | Timestamped support directory and compressed `tar.gz` archive |
+| Shell | Bash with a `#!/bin/bash` shebang |
+| Log source | Top-level `*.log` files under `/var/log` |
+| Hardware sources | `lscpu`, `free`, `lsblk`, and `lsusb` |
+| OS sources | `uname`, `lsb_release`, `/etc/passwd`, and `ps` |
+| Network sources | `ip`, `/etc/resolv.conf`, and `ping` |
+| Connectivity target | Google Public DNS address `8.8.8.8` |
+| Output | Fixed `_support` directory and timestamped `tar.gz` archive |
 
 > The usernames, filenames, and system details visible in this repository belong to an isolated laboratory environment and are intentionally retained as project evidence. Real support archives should always be reviewed before they are shared.
 
@@ -60,8 +61,8 @@ The workflow was demonstrated on a Kali Linux virtual machine. The repository ve
 - GNU core utilities
 - procps and util-linux
 - iproute2
-- usbutils and pciutils
-- ping and traceroute
+- usbutils
+- ping
 - tar and gzip
 
 ## Implementation Walkthrough
@@ -74,25 +75,31 @@ The walkthrough follows the dependency order of the collector. A workspace is pr
 
 The collector needs a predictable location before any diagnostic command writes output. Separating logs, hardware, operating-system, and network data makes the bundle easier to inspect and lets a support engineer locate the relevant evidence without reading one large mixed file.
 
-The manual exercise begins with `_support`. The repository script improves repeated execution by creating a timestamped directory such as `_support-2026-06-23_191500_4242`, where the final value is the process ID. A new run therefore cannot append to or overwrite an earlier collection.
+The manual exercise and the script both use a fixed `_support` directory. Before collecting new data, the script removes the previous working directory and recreates the category folders. The archive receives a timestamped name such as `support-2026-06-23_191500.tar.gz`.
 
-> Diagnostic collection should be repeatable without mixing evidence from different points in time. A unique directory preserves the state captured by each execution and avoids misleading duplicate output from append redirection.
+> The script keeps the beginner-friendly `>>` redirection used in the original project. Removing `_support` at the beginning ensures that these operators write into new files instead of appending duplicate results from an earlier run.
 
 **Implemented controls:**
 
 - Created dedicated `Log`, `hardware`, `OS`, and `Network` directories.
-- Generated a unique workspace for every execution.
-- Copied only logs readable by the current account.
+- Refreshed the fixed workspace before every collection.
+- Copied top-level `.log` files that the current account can access.
 - Created a separate text file for every hardware, OS, and network command.
+- Stopped execution when a required command failed.
 
 ### Create the support workspace
 
-The first manual command creates `_support` in the current user's home directory and verifies it with `ls`. This establishes the root location used by the early command demonstrations. The automated version expands the same idea into category folders beneath a timestamped root.
+The first manual command creates `_support` in the current directory and verifies it with `ls`. During automated execution, the previous `_support` directory is removed before the `Log`, `hardware`, `OS`, and `Network` subdirectories are recreated beneath the same root.
 
-> `mkdir` creates a directory but fails when the same name already exists. Using a unique timestamp and `mkdir -p` makes the automated workflow safe to run repeatedly without reusing stale output.
+> `rm -rf _support` is limited to the script's generated working directory. Timestamped archives are not removed, so earlier packaged results remain available until an administrator deletes them intentionally.
 
 ```bash
-mkdir -p _support/{Log,hardware,OS,Network}
+rm -rf _support
+mkdir _support
+mkdir _support/Log
+mkdir _support/hardware
+mkdir _support/OS
+mkdir _support/Network
 ```
 
 ![Support workspace created](images/01-workspace-and-log-collection/01-support-workspace-created.png)
@@ -103,7 +110,7 @@ mkdir -p _support/{Log,hardware,OS,Network}
 
 Linux places many system and application records under `/var/log`. These files help support teams investigate startup failures, package activity, application errors, authentication events, and hardware or service problems.
 
-Some logs are intentionally restricted to privileged accounts. The script checks readability before copying each top-level `.log` file. Files that the current user cannot read are left out while the remaining laboratory data is still collected.
+Some logs are intentionally restricted to privileged accounts. The script uses `cp /var/log/*.log _support/Log` directly, so protected files may not be copied when it runs as a standard user. With `set -e` enabled, a failed copy stops the collection instead of producing an archive that silently lacks expected logs.
 
 > Running the collector as root may increase log coverage, but it also increases the sensitivity of the resulting archive. Least privilege is preferable when the available user-readable logs are sufficient for the support task.
 
@@ -115,48 +122,45 @@ Some logs are intentionally restricted to privileged accounts. The script checks
 
 ## Hardware Information Collection
 
-Hardware inventory gives a support engineer a concise view of the system running the workload. CPU architecture, available memory, block devices, mounted filesystem capacity, and connected peripherals can explain performance problems, storage pressure, missing devices, and driver requirements.
+Hardware inventory gives a support engineer a concise view of the system running the workload. CPU architecture, available memory, block devices, and connected USB peripherals can help explain performance limitations, storage layout, missing devices, and driver requirements.
 
-The project separates block-device discovery from filesystem capacity. `lsblk` identifies disks and device names, while `df` shows usage on mounted filesystems. USB and PCI enumeration provide additional context for peripheral and internal hardware troubleshooting.
+The manual exercise explores several hardware commands, while the original final script automates four of them: `lscpu`, `free -m`, `lsblk -d`, and `lsusb`. This keeps the implementation appropriate for an introductory Bash project.
 
-> A disk can appear in `lsblk` without being mounted, while `df` reports only mounted filesystems. Using both commands prevents a storage investigation from confusing physical device presence with usable filesystem capacity.
+> `lsblk -d` lists block devices without expanding their partitions. It does not report mounted filesystem usage; `df -h` remains a useful manual follow-up when free space must be investigated.
 
 **Implemented controls:**
 
 - Captured CPU architecture with `lscpu`.
 - Recorded memory usage with `free -m`.
-- Collected block-device and filesystem-capacity information.
-- Enumerated USB and PCI devices.
-- Checked each required command before execution.
+- Collected block-device information with `lsblk -d`.
+- Enumerated connected USB devices with `lsusb`.
 
 ### Run the hardware collectors
 
-The manual commands redirect each hardware category into its own text file. This makes the output easy to compare and later allows the Bash script to place the same evidence under the `hardware` directory.
+The commands redirect each automated hardware category into its own text file. The screenshot also records exploratory `df` and `lspci` commands, but those two commands are not part of the original final script.
 
-> Redirection with `>` creates a fresh result for the current run. Repeated use of `>>` would append new output to old evidence, which can duplicate records and make the capture time ambiguous.
+> The script uses `>>`, which appends to an existing file. The startup cleanup makes this safe for repeated runs because every output file is newly created.
 
 ```bash
-lscpu > CPU_info.txt
-free -m > Memory_info.txt
-lsblk -d > Storage_info.txt
-df -h > Filesystem_info.txt
-lsusb > USB_info.txt
-lspci > PCI_info.txt
+lscpu >> _support/hardware/CPU_info.txt
+free -m | grep 'Mem' >> _support/hardware/Memory_info.txt
+lsblk -d >> _support/hardware/Storage_info.txt
+lsusb >> _support/hardware/USB_info.txt
 ```
 
 ![Hardware collection commands](images/02-hardware-information/01-hardware-collection-commands.png)
 
-<p><sub><strong>Screenshot 003 - Hardware Collection Commands:</strong> CPU, memory, filesystem, USB, PCI, and block-device commands are executed with their output redirected to text files.</sub></p>
+<p><sub><strong>Screenshot 003 - Hardware Collection Commands:</strong> CPU, memory, filesystem, USB, PCI, and block-device commands are explored manually before the selected collectors are added to the script.</sub></p>
 
 ### Review the hardware output files
 
 The generated files are listed from the workspace after the commands complete. Their presence confirms that the individual collectors produced artifacts that can be organized and included in the support archive.
 
-> File creation confirms that output was written, but an administrator should still inspect the content for command errors or empty results. Standard error is redirected into the same file, so a missing utility or failed command remains visible during review.
+> File creation confirms that output was written, but an administrator should still inspect the content. Standard error is shown in the terminal, and `set -e` stops the script when a required command such as `lsusb` is unavailable.
 
 ![Hardware output files](images/02-hardware-information/02-hardware-output-files.png)
 
-<p><sub><strong>Screenshot 004 - Hardware Output Files:</strong> The support workspace contains separate CPU, memory, disk, USB, PCI, and block-device reports.</sub></p>
+<p><sub><strong>Screenshot 004 - Hardware Output Files:</strong> The laboratory workspace shows the separate files produced while testing the hardware collection commands.</sub></p>
 
 ---------
 
@@ -164,20 +168,19 @@ The generated files are listed from the workspace after the commands complete. T
 
 Operating-system data identifies the kernel and distribution responsible for device support, package availability, service behavior, and security updates. Process and account information adds the runtime context needed to investigate resource consumption or unexpected activity.
 
-The repository script uses `/etc/os-release` as the primary distribution source because it is broadly available on modern Linux systems. It also filters `/etc/passwd` by UID to report regular login accounts instead of presenting every service identity as a human user.
+The original script combines `uname -a` and `lsb_release -a` in `os_info.txt`. It also reads the username, UID, and GID fields from `/etc/passwd` and removes only the line beginning with `root`.
 
 > `/etc/passwd` is an account database, not a list of currently logged-in people. It includes service and system identities, so the intended account type must be defined before the output is interpreted.
 
 **Implemented controls:**
 
 - Recorded kernel and distribution information.
-- Limited the user report to regular UID-based accounts.
+- Recorded non-root account entries from `/etc/passwd`.
 - Captured the active process list with `ps aux`.
-- Used a fallback when `/etc/os-release` is unavailable.
 
 ### Collect kernel, distribution, user, and process data
 
-The manual workflow demonstrates `uname`, release files, `/etc/passwd`, and `ps aux`. In the automated version, these sources are written to the `OS` directory, with kernel and distribution details combined into `os_info.txt` and the remaining categories kept separate.
+The workflow writes kernel and distribution details to `os_info.txt`, account fields to `users_info.txt`, and the process list to `Processes_info.txt`. The account filter excludes `root`, but it may still include system and service identities; it should not be interpreted as a list of human users only.
 
 > Process arguments and account data may reveal operational details even when no passwords are present. They should be treated as support evidence and reviewed before the archive is shared.
 
@@ -191,7 +194,7 @@ The manual workflow demonstrates `uname`, release files, `/etc/passwd`, and `ps 
 
 Network troubleshooting depends on more than a single connectivity test. Interface addresses establish local configuration, the routing table identifies the selected next hop, and resolver settings show where name-resolution requests are sent.
 
-Ping and traceroute add two different observations. Ping measures ICMP echo reachability and round-trip time, while traceroute attempts to reveal intermediate hops toward a destination. Together they help distinguish local configuration problems from filtering or path failures.
+Ping measures ICMP echo reachability and round-trip time to `8.8.8.8`. Traceroute is demonstrated manually in the lab as an additional path-inspection command, but the original final script automates only ping.
 
 > A failed ping or incomplete traceroute does not prove that every network service is unavailable. Firewalls can block ICMP or traceroute probes while DNS, HTTPS, or other application traffic remains functional.
 
@@ -201,7 +204,6 @@ Ping and traceroute add two different observations. Ping measures ICMP echo reac
 - Recorded the routing table with `ip route show`.
 - Saved resolver configuration from `/etc/resolv.conf`.
 - Tested reachability to `8.8.8.8`.
-- Tested the visible path toward `8.8.4.4`.
 
 ### Record interfaces, routes, and DNS settings
 
@@ -213,38 +215,38 @@ The three configuration commands establish the local network state before active
 
 <p><sub><strong>Screenshot 006 - Network Configuration Collection:</strong> Interface, route, and DNS commands create separate network diagnostic files in the support workspace.</sub></p>
 
-### Run ping and traceroute diagnostics
+### Run ping and review the route manually
 
-The lab sends four ICMP echo requests to `8.8.8.8` and traces the path toward `8.8.4.4`. Each result is redirected to a dedicated file so the active tests are packaged with the passive configuration evidence.
+The final script sends four ICMP echo requests to `8.8.8.8` and saves the result as `Ping_info.txt`. The screenshot also shows a manual traceroute to `8.8.4.4`, which provides learning context but is not written into the archive by the original script.
 
 > Ping answers whether the destination returned ICMP echo replies during the test. Traceroute answers which hops replied to its probes. Neither command alone validates DNS, web access, or every protocol across the path.
 
 ```bash
-ping -c 4 8.8.8.8
+ping -c 4 8.8.8.8 >> _support/Network/Ping_info.txt
 traceroute 8.8.4.4
 ```
 
 ![Ping and traceroute results](images/04-network-diagnostics/02-ping-and-traceroute-results.png)
 
-<p><sub><strong>Screenshot 007 - Ping and Traceroute Results:</strong> Connectivity and path diagnostics are saved alongside the other network support files.</sub></p>
+<p><sub><strong>Screenshot 007 - Ping and Traceroute Results:</strong> The lab validates reachability with ping and demonstrates traceroute as a separate manual path-diagnostic command.</sub></p>
 
 ---------
 
 ## Bash Script Development
 
-Running each diagnostic manually is useful for learning, but it is slow and inconsistent during repeated support work. Bash automation turns the command sequence into one repeatable collection process with predictable paths, filenames, permissions, and status reporting.
+Running each diagnostic manually is useful for learning, but it becomes repetitive. Bash automation places the demonstrated commands in one sequential workflow with predictable folders and filenames.
 
-The repository script uses Unix LF line endings and owner-only execution guidance. Each command is written directly in the order it runs, making the workflow suitable for learning and easy to explain during a technical review.
+The repository preserves the original introductory structure and uses Unix LF line endings. Two small safeguards were added: `set -e` stops execution after a failed required command, and `_support` is refreshed before collection. The remaining commands stay in their original sequence.
 
 > The `.sh` extension is conventional rather than mandatory. Direct execution depends on a valid shebang, Unix-compatible line endings, and execute permission; a CRLF shebang can fail with a `bad interpreter` error on Linux.
 
 **Implemented controls:**
 
 - Created an executable Bash script.
-- Added a unique output directory for each run.
-- Used straightforward sequential commands and a basic archive check.
-- Added filesystem, PCI, and traceroute collectors.
-- Applied owner-only default permissions with `umask 077`.
+- Used a fixed `_support` output directory.
+- Used straightforward sequential commands and append redirection.
+- Stopped after failed required commands with `set -e`.
+- Removed the previous working directory before a new run.
 - Packaged the complete directory into a timestamped archive.
 
 ### Create the script and grant execution permission
@@ -265,7 +267,7 @@ chmod u+x scripts/script.sh
 
 The command sequence is written in Nano and grouped by information category. Hardware, OS, and network collectors write into their assigned directories before the archive is created.
 
-The current repository version keeps this structure and adds timestamped output, readable-log handling, and archive validation. The complete implementation is available in [`scripts/script.sh`](scripts/script.sh).
+The repository keeps the original structure and adds only the two safeguards described above. The complete implementation is available in [`scripts/script.sh`](scripts/script.sh).
 
 > The script intentionally uses direct commands instead of an abstraction layer. This makes every collected value, destination file, and execution step visible to readers who are still learning Bash.
 
@@ -275,7 +277,7 @@ The current repository version keeps this structure and adds timestamped output,
 
 ### Complete Bash collector source
 
-The complete repository version is included below as searchable Bash code rather than an image. The maintained file is [`scripts/script.sh`](scripts/script.sh); the embedded copy makes the collection commands and archive logic visible directly in the walkthrough.
+The current script is included below as searchable Bash code rather than an image. The maintained file is [`scripts/script.sh`](scripts/script.sh); the embedded copy makes the collection commands and archive logic visible directly in the walkthrough.
 
 > The code block and the standalone script contain the same implementation. The file in `scripts/` remains the executable source, while this section provides a readable reference alongside the project explanation.
 
@@ -285,63 +287,64 @@ The complete repository version is included below as searchable Bash code rather
 ```bash
 #!/bin/bash
 
-umask 077
+set -e
 
+# Remove data from the previous run
+rm -rf _support
+
+mkdir _support
+mkdir _support/Log
+mkdir _support/hardware
+mkdir _support/OS
+mkdir _support/Network
+
+
+# Copy log files
+cp /var/log/*.log _support/Log
+
+
+
+# Get hardware information
+# CPU
+lscpu >> _support/hardware/CPU_info.txt
+# Memory
+free -m | grep 'Mem' >> _support/hardware/Memory_info.txt
+# Storage (list disks)
+lsblk -d >> _support/hardware/Storage_info.txt
+# Peripheral devices (USB)
+lsusb >> _support/hardware/USB_info.txt
+
+
+# Get OS information
+# Kernel version
+uname -a >> _support/OS/os_info.txt
+# Distribution info
+lsb_release -a >> _support/OS/os_info.txt
+# Users list (non-root)
+cut -d: -f1-3 /etc/passwd | grep -Ev '^root' >> _support/OS/users_info.txt
+# Processes
+ps aux -e  >> _support/OS/Processes_info.txt
+
+
+# Get network information
+# Network interfaces (active)
+ip addr show  >> _support/Network/Interface_info.txt
+# Routing table
+ip route show >> _support/Network/route_info.txt
+# DNS information
+cat /etc/resolv.conf >> _support/Network/DNS_info.txt
+# Network check (ping example)
+ping -c 4 8.8.8.8 >> _support/Network/Ping_info.txt
+
+
+# Create timestamp for archive filename
 timestamp=$(date +%Y-%m-%d_%H%M%S)
-run_id="${timestamp}_$$"
-support_dir="_support-${run_id}"
-archive_name="support-${run_id}.tar.gz"
+# Create archive file
+tar -czvf support-${timestamp}.tar.gz _support
 
-if ! mkdir -p \
-    "${support_dir}/Log" \
-    "${support_dir}/hardware" \
-    "${support_dir}/OS" \
-    "${support_dir}/Network"; then
-    echo "Could not create the support folders."
-    exit 1
-fi
 
-# Copy log files that the current user can read.
-for log_file in /var/log/*.log; do
-    if [[ -r "$log_file" ]]; then
-        cp "$log_file" "${support_dir}/Log/"
-    fi
-done
-
-# Hardware information.
-lscpu > "${support_dir}/hardware/CPU_info.txt" 2>&1
-free -m > "${support_dir}/hardware/Memory_info.txt" 2>&1
-lsblk -d > "${support_dir}/hardware/Storage_info.txt" 2>&1
-df -h > "${support_dir}/hardware/Filesystem_info.txt" 2>&1
-lsusb > "${support_dir}/hardware/USB_info.txt" 2>&1
-lspci > "${support_dir}/hardware/PCI_info.txt" 2>&1
-
-# Operating-system information.
-uname -a > "${support_dir}/OS/Kernel_info.txt" 2>&1
-if [[ -r /etc/os-release ]]; then
-    cat /etc/os-release > "${support_dir}/OS/Distribution_info.txt"
-else
-    lsb_release -a > "${support_dir}/OS/Distribution_info.txt" 2>&1
-fi
-awk -F: '($3 >= 1000 && $1 != "nobody") {print $1, $3, $4, $6, $7}' \
-    /etc/passwd > "${support_dir}/OS/Users_info.txt" 2>&1
-ps aux > "${support_dir}/OS/Processes_info.txt" 2>&1
-
-# Network information.
-ip addr show > "${support_dir}/Network/Interface_info.txt" 2>&1
-ip route show > "${support_dir}/Network/Route_info.txt" 2>&1
-cat /etc/resolv.conf > "${support_dir}/Network/DNS_info.txt" 2>&1
-ping -c 4 8.8.8.8 > "${support_dir}/Network/Ping_info.txt" 2>&1
-traceroute 8.8.4.4 > "${support_dir}/Network/Traceroute_info.txt" 2>&1
-
-if tar -czf "$archive_name" "$support_dir"; then
-    chmod 600 "$archive_name"
-    echo "Support directory created: $support_dir"
-    echo "Support archive created: $archive_name"
-else
-    echo "Could not create the support archive."
-    exit 1
-fi
+# Inform user about completion
+echo "Support archive created: support-${timestamp}.tar.gz"
 ```
 
 </details>
@@ -350,21 +353,21 @@ fi
 
 The final stage runs the script and validates both forms of output: the uncompressed support directory and the compressed archive. The directory allows immediate inspection, while the archive provides one portable file for controlled transfer to a support engineer.
 
-The script prints the support-directory and archive names after the archive is created. Generated directories and archives are excluded through `.gitignore`, preventing operational support data from being committed accidentally.
+The script prints the timestamped archive name after running `tar`. Generated directories and archives are excluded through `.gitignore`, preventing operational support data from being committed accidentally.
 
-> Archive creation proves that files were packaged, but it does not prove that every optional command succeeded. Each generated text file should be checked for shell or command errors before the bundle is treated as complete.
+> With `set -e`, a failed required command prevents the later archive step from running. The generated files should still be reviewed to confirm that their contents are useful and complete.
 
 **Implemented controls:**
 
-- Executed the collector as an owner-controlled script.
+- Executed the collector as a Bash script.
+- Stopped the workflow when a required command failed.
+- Recreated the working directory for each run.
 - Created a timestamped support archive.
-- Applied mode `600` to the final archive.
 - Validated the category structure and generated files.
-- Stopped with exit status `1` when the support tree or archive could not be created.
 
 ### Generate the timestamped support archive
 
-The execution result shows `script.sh`, the `_support` directory, and the timestamped `support-*.tar.gz` archive. The timestamp connects the package to a specific collection run and prevents a later execution from overwriting the previous bundle.
+The execution result shows `script.sh`, the refreshed `_support` directory, and a `support-*.tar.gz` archive. The script clears the source directory automatically before each collection, while timestamped archive names preserve separately packaged runs.
 
 > The archive is intentionally treated as sensitive diagnostic material. It should be transferred only through an approved channel and removed according to the organization's support-data retention policy.
 
@@ -378,7 +381,7 @@ The execution result shows `script.sh`, the `_support` directory, and the timest
 
 ### Validate the collected directory tree
 
-The tree view confirms that the support bundle separates hardware, logs, network, and OS data. The repository script keeps these categories and additionally produces filesystem, PCI, and traceroute reports when their commands are available.
+The tree view confirms that the original support bundle separates hardware, logs, network, and OS data. It contains the same output categories and filenames created by the repository script.
 
 > A clear directory structure reduces troubleshooting time because the recipient can locate the relevant evidence without unpacking unrelated information into one working file.
 
@@ -391,18 +394,18 @@ The tree view confirms that the support bundle separates hardware, logs, network
 - Verified the supplied workflow against all retained laboratory screenshots.
 - Confirmed the repository script passes `bash -n` syntax validation.
 - Confirmed the script uses Unix LF line endings.
-- Verified that repeated runs use separate timestamped directories.
-- Verified that command output and error messages are redirected into the expected files.
-- Verified that the archive is created only after the support tree is prepared.
+- Confirmed that the embedded source matches `scripts/script.sh`.
+- Verified that the documented output tree matches the original commands.
+- Confirmed that generated support data is excluded from Git.
 - Verified all 11 published images, captions, relative links, and manifest entries.
 
-The screenshots demonstrate the collection and archive workflow on Kali Linux. A fresh Linux execution is required to regenerate the complete output set produced by the extended repository version.
+The screenshots demonstrate the original collection and archive workflow on Kali Linux. A fresh Linux execution is required to regenerate the bundle on another host.
 
 ## Results
 
-The project converts a manual Linux troubleshooting checklist into a reusable support-bundle collector. The resulting archive combines hardware, OS, account, process, network, connectivity, and readable-log evidence while keeping each category easy to inspect.
+The project converts a manual Linux troubleshooting checklist into a reusable support-bundle collector. The resulting archive combines hardware, OS, account, process, network, connectivity, and available top-level log evidence while keeping each category easy to inspect.
 
-The implementation also demonstrates the operational details that make a basic diagnostic script useful: isolated runs, least-privilege log access, protected output, understandable commands, and explicit validation limits. Additional deployment considerations are documented in [`docs/notes.md`](docs/notes.md).
+The implementation demonstrates basic command sequencing, output redirection, directory organization, failure handling, and archive creation. Its permission and collection limitations are documented openly in [`docs/notes.md`](docs/notes.md).
 
 ## Skills Demonstrated
 
@@ -410,10 +413,11 @@ The implementation also demonstrates the operational details that make a basic d
 - Linux filesystem and permission management
 - Hardware and operating-system inventory
 - Process and account inspection
-- Interface, routing, DNS, ping, and traceroute diagnostics
+- Interface, routing, DNS, and ping diagnostics
 - Log collection and support-data handling
 - Archive creation with tar and gzip
-- Basic error handling and archive validation
+- Basic failure handling with `set -e`
+- Sequential Bash commands and output redirection
 - Technical documentation and evidence validation
 
 ## Repository Structure
@@ -442,6 +446,6 @@ linux-system-information-collector/
 ## Notes
 
 - The visible usernames, filenames, and system values are laboratory data retained intentionally.
-- Generated `_support-*` directories and `support-*.tar.gz` archives are excluded from Git.
+- Generated `_support/` directories and `support-*.tar.gz` archives are excluded from Git.
 - Optional tools may need to be installed before a complete collection can run.
 - Review every real support archive before sharing it because it may contain sensitive operational data.
