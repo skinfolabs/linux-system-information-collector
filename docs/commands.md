@@ -55,5 +55,5 @@ chmod u+x scripts/script.sh
 ./scripts/script.sh
 ```
 
-Exit status `0` means the complete collection succeeded. Exit status `2` means the archive was created with one or more collector warnings. Exit status `1` indicates a fatal setup or archive error.
+Exit status `0` means the script created the support archive. Exit status `1` indicates that the support directory or archive could not be created. Command errors are redirected into the corresponding output files for review.
 

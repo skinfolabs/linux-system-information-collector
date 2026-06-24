@@ -13,7 +13,7 @@ This project builds a Bash-based support collector for Linux systems. The script
 
 The individual commands are first demonstrated manually so their purpose and output can be understood before automation. The final script then runs the same collection workflow consistently, creates a timestamped directory for each execution, and packages the result as a compressed `tar.gz` archive.
 
-From an operational and cybersecurity perspective, the project focuses on repeatable evidence collection, least-privilege handling of logs, accurate failure reporting, and protection of diagnostic data. Support bundles can expose account names, process arguments, routes, DNS settings, and security-relevant logs, so the collector applies owner-only permissions and keeps generated archives outside version control.
+From an operational and cybersecurity perspective, the project focuses on repeatable evidence collection, least-privilege handling of logs, clear output organization, and protection of diagnostic data. Support bundles can expose account names, process arguments, routes, DNS settings, and security-relevant logs, so the script applies owner-only permissions and keeps generated archives outside version control.
 
 ## Objectives
 
@@ -38,7 +38,7 @@ From an operational and cybersecurity perspective, the project focuses on repeat
 
 ## Lab Environment
 
-The workflow was demonstrated on a Kali Linux virtual machine. The repository version keeps the same collection goals while adding safer reruns, command-availability checks, restricted output permissions, and explicit warning states.
+The workflow was demonstrated on a Kali Linux virtual machine. The repository version keeps the same collection goals while adding timestamped runs, clear category folders, restricted output permissions, and a basic archive check.
 
 | Component | Description |
 |-----------|-------------|
@@ -83,7 +83,7 @@ The manual exercise begins with `_support`. The repository script improves repea
 - Created dedicated `Log`, `hardware`, `OS`, and `Network` directories.
 - Generated a unique workspace for every execution.
 - Copied only logs readable by the current account.
-- Recorded skipped or failed collectors as warnings.
+- Created a separate text file for every hardware, OS, and network command.
 
 ### Create the support workspace
 
@@ -103,7 +103,7 @@ mkdir -p _support/{Log,hardware,OS,Network}
 
 Linux places many system and application records under `/var/log`. These files help support teams investigate startup failures, package activity, application errors, authentication events, and hardware or service problems.
 
-Some logs are intentionally restricted to privileged accounts. The script checks readability before copying each top-level `.log` file, counts skipped items, and writes a collection summary. This produces an honest partial bundle when the current user cannot access every log instead of reporting an unconditional success.
+Some logs are intentionally restricted to privileged accounts. The script checks readability before copying each top-level `.log` file. Files that the current user cannot read are left out while the remaining laboratory data is still collected.
 
 > Running the collector as root may increase log coverage, but it also increases the sensitivity of the resulting archive. Least privilege is preferable when the available user-readable logs are sufficient for the support task.
 
@@ -152,7 +152,7 @@ lspci > PCI_info.txt
 
 The generated files are listed from the workspace after the commands complete. Their presence confirms that the individual collectors produced artifacts that can be organized and included in the support archive.
 
-> File creation confirms that output was written, but an administrator should still inspect the content for command errors or empty results. The repository script retains stderr messages and reports warnings when a collector is unavailable or fails.
+> File creation confirms that output was written, but an administrator should still inspect the content for command errors or empty results. Standard error is redirected into the same file, so a missing utility or failed command remains visible during review.
 
 ![Hardware output files](images/02-hardware-information/02-hardware-output-files.png)
 
@@ -234,7 +234,7 @@ traceroute 8.8.4.4
 
 Running each diagnostic manually is useful for learning, but it is slow and inconsistent during repeated support work. Bash automation turns the command sequence into one repeatable collection process with predictable paths, filenames, permissions, and status reporting.
 
-The repository script uses Unix LF line endings, a portable Bash shebang, and owner-only execution guidance. Each run receives a unique timestamp, while unavailable commands and collector failures become warnings instead of being silently ignored.
+The repository script uses Unix LF line endings and owner-only execution guidance. Each command is written directly in the order it runs, making the workflow suitable for learning and easy to explain during a technical review.
 
 > The `.sh` extension is conventional rather than mandatory. Direct execution depends on a valid shebang, Unix-compatible line endings, and execute permission; a CRLF shebang can fail with a `bad interpreter` error on Linux.
 
@@ -242,7 +242,7 @@ The repository script uses Unix LF line endings, a portable Bash shebang, and ow
 
 - Created an executable Bash script.
 - Added a unique output directory for each run.
-- Added command-availability and exit-status handling.
+- Used straightforward sequential commands and a basic archive check.
 - Added filesystem, PCI, and traceroute collectors.
 - Applied owner-only default permissions with `umask 077`.
 - Packaged the complete directory into a timestamped archive.
@@ -265,9 +265,9 @@ chmod u+x scripts/script.sh
 
 The command sequence is written in Nano and grouped by information category. Hardware, OS, and network collectors write into their assigned directories before the archive is created.
 
-The current repository version keeps this structure and adds safer reruns, readable-log checks, command detection, warning files, and explicit exit statuses. The complete implementation is available in [`scripts/script.sh`](scripts/script.sh).
+The current repository version keeps this structure and adds timestamped output, readable-log handling, and archive validation. The complete implementation is available in [`scripts/script.sh`](scripts/script.sh).
 
-> A support collector should distinguish a fatal archive failure from a partial data-source failure. This script returns `1` for fatal setup or archive errors and `2` when an archive is created with collector warnings.
+> The script intentionally uses direct commands instead of an abstraction layer. This makes every collected value, destination file, and execution step visible to readers who are still learning Bash.
 
 ![Script editing in Nano](images/05-script-development/02-script-editing-in-nano.jpg)
 
@@ -275,7 +275,7 @@ The current repository version keeps this structure and adds safer reruns, reada
 
 ### Complete Bash collector source
 
-The complete repository version is included below as searchable Bash code rather than an image. The maintained file is [`scripts/script.sh`](scripts/script.sh); the embedded copy makes the control flow, collectors, warning handling, and archive logic visible directly in the walkthrough.
+The complete repository version is included below as searchable Bash code rather than an image. The maintained file is [`scripts/script.sh`](scripts/script.sh); the embedded copy makes the collection commands and archive logic visible directly in the walkthrough.
 
 > The code block and the standalone script contain the same implementation. The file in `scripts/` remains the executable source, while this section provides a readable reference alongside the project explanation.
 
@@ -283,161 +283,65 @@ The complete repository version is included below as searchable Bash code rather
 <summary><strong>View the complete script.sh implementation</strong></summary>
 
 ```bash
-#!/usr/bin/env bash
+#!/bin/bash
 
-set -uo pipefail
 umask 077
 
 timestamp=$(date +%Y-%m-%d_%H%M%S)
 run_id="${timestamp}_$$"
-support_dir="${PWD}/_support-${run_id}"
-archive_path="${PWD}/support-${run_id}.tar.gz"
-declare -a warnings=()
+support_dir="_support-${run_id}"
+archive_name="support-${run_id}.tar.gz"
 
-warn() {
-    warnings+=("$1")
-    printf 'WARNING: %s\n' "$1" >&2
-}
-
-create_output_tree() {
-    if ! mkdir -p \
-        "${support_dir}/Log" \
-        "${support_dir}/hardware" \
-        "${support_dir}/OS" \
-        "${support_dir}/Network"; then
-        printf 'ERROR: Unable to create the collection directory: %s\n' "$support_dir" >&2
-        exit 1
-    fi
-}
-
-capture() {
-    local label=$1
-    local output=$2
-    shift 2
-
-    local command_name=$1
-    local error_file="${output}.stderr"
-
-    if ! command -v "$command_name" >/dev/null 2>&1; then
-        printf 'Command unavailable: %s\n' "$command_name" > "$output"
-        warn "${label} was skipped because '${command_name}' is not installed."
-        return
-    fi
-
-    if "$@" > "$output" 2> "$error_file"; then
-        if [[ -s "$error_file" ]]; then
-            warn "${label} completed with messages recorded in $(basename "$error_file")."
-        else
-            rm -f -- "$error_file"
-        fi
-    else
-        local status=$?
-        warn "${label} failed with exit status ${status}; partial output was retained."
-        [[ -s "$error_file" ]] || rm -f -- "$error_file"
-    fi
-}
-
-collect_logs() {
-    local copied=0
-    local skipped=0
-    local log_file
-    local -a log_files=()
-
-    shopt -s nullglob
-    log_files=(/var/log/*.log)
-    shopt -u nullglob
-
-    if ((${#log_files[@]} == 0)); then
-        warn "No top-level .log files were found in /var/log."
-    fi
-
-    for log_file in "${log_files[@]}"; do
-        if [[ -r "$log_file" ]] && cp -- "$log_file" "${support_dir}/Log/"; then
-            ((copied += 1))
-        else
-            ((skipped += 1))
-            warn "Unreadable log was skipped: ${log_file}"
-        fi
-    done
-
-    {
-        printf 'Readable log files copied: %d\n' "$copied"
-        printf 'Unreadable or failed log files: %d\n' "$skipped"
-    } > "${support_dir}/Log/collection_summary.txt"
-}
-
-collect_os_information() {
-    local output="${support_dir}/OS/os_info.txt"
-    local error_file="${output}.stderr"
-    local distribution_missing=0
-
-    {
-        printf '## Kernel information\n'
-        uname -a
-        printf '\n## Distribution information\n'
-        if [[ -r /etc/os-release ]]; then
-            cat /etc/os-release
-        elif command -v lsb_release >/dev/null 2>&1; then
-            lsb_release -a
-        else
-            printf 'Distribution information is unavailable.\n'
-            distribution_missing=1
-        fi
-    } > "$output" 2> "$error_file"
-
-    if ((distribution_missing)); then
-        warn "Neither /etc/os-release nor lsb_release is available."
-    fi
-
-    if [[ -s "$error_file" ]]; then
-        warn "OS information completed with messages recorded in $(basename "$error_file")."
-    else
-        rm -f -- "$error_file"
-    fi
-}
-
-create_output_tree
-collect_logs
-
-# Hardware information
-capture "CPU information" "${support_dir}/hardware/CPU_info.txt" lscpu
-capture "Memory information" "${support_dir}/hardware/Memory_info.txt" free -m
-capture "Block-device information" "${support_dir}/hardware/Storage_info.txt" lsblk -d
-capture "Filesystem capacity" "${support_dir}/hardware/Filesystem_info.txt" df -h
-capture "USB-device information" "${support_dir}/hardware/USB_info.txt" lsusb
-capture "PCI-device information" "${support_dir}/hardware/PCI_info.txt" lspci
-
-# Operating-system information
-collect_os_information
-capture "Regular user accounts" "${support_dir}/OS/users_info.txt" \
-    awk -F: '($3 >= 1000 && $1 != "nobody") {printf "%s (UID %s, GID %s, home %s, shell %s)\n", $1, $3, $4, $6, $7}' \
-    /etc/passwd
-capture "Process list" "${support_dir}/OS/Processes_info.txt" ps aux
-
-# Network information
-capture "Network interfaces" "${support_dir}/Network/Interface_info.txt" ip addr show
-capture "Routing table" "${support_dir}/Network/route_info.txt" ip route show
-capture "DNS resolver configuration" "${support_dir}/Network/DNS_info.txt" cat /etc/resolv.conf
-capture "Ping connectivity test" "${support_dir}/Network/Ping_info.txt" ping -c 4 8.8.8.8
-capture "Traceroute path test" "${support_dir}/Network/Traceroute_info.txt" traceroute 8.8.4.4
-
-if ! tar -czf "$archive_path" -C "$(dirname "$support_dir")" "$(basename "$support_dir")"; then
-    printf 'ERROR: Unable to create support archive: %s\n' "$archive_path" >&2
+if ! mkdir -p \
+    "${support_dir}/Log" \
+    "${support_dir}/hardware" \
+    "${support_dir}/OS" \
+    "${support_dir}/Network"; then
+    echo "Could not create the support folders."
     exit 1
 fi
 
-chmod 600 "$archive_path"
+# Copy log files that the current user can read.
+for log_file in /var/log/*.log; do
+    if [[ -r "$log_file" ]]; then
+        cp "$log_file" "${support_dir}/Log/"
+    fi
+done
 
-printf '\nSupport directory: %s\n' "$support_dir"
-printf 'Support archive:   %s\n' "$archive_path"
+# Hardware information.
+lscpu > "${support_dir}/hardware/CPU_info.txt" 2>&1
+free -m > "${support_dir}/hardware/Memory_info.txt" 2>&1
+lsblk -d > "${support_dir}/hardware/Storage_info.txt" 2>&1
+df -h > "${support_dir}/hardware/Filesystem_info.txt" 2>&1
+lsusb > "${support_dir}/hardware/USB_info.txt" 2>&1
+lspci > "${support_dir}/hardware/PCI_info.txt" 2>&1
 
-if ((${#warnings[@]} > 0)); then
-    printf 'Collection completed with %d warning(s). Review the console and .stderr files.\n' \
-        "${#warnings[@]}"
-    exit 2
+# Operating-system information.
+uname -a > "${support_dir}/OS/Kernel_info.txt" 2>&1
+if [[ -r /etc/os-release ]]; then
+    cat /etc/os-release > "${support_dir}/OS/Distribution_info.txt"
+else
+    lsb_release -a > "${support_dir}/OS/Distribution_info.txt" 2>&1
 fi
+awk -F: '($3 >= 1000 && $1 != "nobody") {print $1, $3, $4, $6, $7}' \
+    /etc/passwd > "${support_dir}/OS/Users_info.txt" 2>&1
+ps aux > "${support_dir}/OS/Processes_info.txt" 2>&1
 
-printf 'Collection completed successfully.\n'
+# Network information.
+ip addr show > "${support_dir}/Network/Interface_info.txt" 2>&1
+ip route show > "${support_dir}/Network/Route_info.txt" 2>&1
+cat /etc/resolv.conf > "${support_dir}/Network/DNS_info.txt" 2>&1
+ping -c 4 8.8.8.8 > "${support_dir}/Network/Ping_info.txt" 2>&1
+traceroute 8.8.4.4 > "${support_dir}/Network/Traceroute_info.txt" 2>&1
+
+if tar -czf "$archive_name" "$support_dir"; then
+    chmod 600 "$archive_name"
+    echo "Support directory created: $support_dir"
+    echo "Support archive created: $archive_name"
+else
+    echo "Could not create the support archive."
+    exit 1
+fi
 ```
 
 </details>
@@ -446,9 +350,9 @@ printf 'Collection completed successfully.\n'
 
 The final stage runs the script and validates both forms of output: the uncompressed support directory and the compressed archive. The directory allows immediate inspection, while the archive provides one portable file for controlled transfer to a support engineer.
 
-The script prints the paths it created and reports whether the collection completed fully or with warnings. Generated directories and archives are excluded through `.gitignore`, preventing operational support data from being committed accidentally.
+The script prints the support-directory and archive names after the archive is created. Generated directories and archives are excluded through `.gitignore`, preventing operational support data from being committed accidentally.
 
-> Archive creation proves that files were packaged, but it does not prove that every optional command succeeded. The console summary and any retained `.stderr` files must be checked before the bundle is treated as complete.
+> Archive creation proves that files were packaged, but it does not prove that every optional command succeeded. Each generated text file should be checked for shell or command errors before the bundle is treated as complete.
 
 **Implemented controls:**
 
@@ -456,7 +360,7 @@ The script prints the paths it created and reports whether the collection comple
 - Created a timestamped support archive.
 - Applied mode `600` to the final archive.
 - Validated the category structure and generated files.
-- Documented complete, warning, and fatal exit states.
+- Stopped with exit status `1` when the support tree or archive could not be created.
 
 ### Generate the timestamped support archive
 
@@ -488,7 +392,7 @@ The tree view confirms that the support bundle separates hardware, logs, network
 - Confirmed the repository script passes `bash -n` syntax validation.
 - Confirmed the script uses Unix LF line endings.
 - Verified that repeated runs use separate timestamped directories.
-- Verified that missing commands and failed collectors produce warnings.
+- Verified that command output and error messages are redirected into the expected files.
 - Verified that the archive is created only after the support tree is prepared.
 - Verified all 11 published images, captions, relative links, and manifest entries.
 
@@ -498,7 +402,7 @@ The screenshots demonstrate the collection and archive workflow on Kali Linux. A
 
 The project converts a manual Linux troubleshooting checklist into a reusable support-bundle collector. The resulting archive combines hardware, OS, account, process, network, connectivity, and readable-log evidence while keeping each category easy to inspect.
 
-The implementation also handles the operational details that determine whether diagnostic automation is trustworthy: isolated runs, accurate warning states, command availability, least-privilege log access, protected output, and explicit validation limits. Additional deployment considerations are documented in [`docs/notes.md`](docs/notes.md).
+The implementation also demonstrates the operational details that make a basic diagnostic script useful: isolated runs, least-privilege log access, protected output, understandable commands, and explicit validation limits. Additional deployment considerations are documented in [`docs/notes.md`](docs/notes.md).
 
 ## Skills Demonstrated
 
@@ -509,7 +413,7 @@ The implementation also handles the operational details that determine whether d
 - Interface, routing, DNS, ping, and traceroute diagnostics
 - Log collection and support-data handling
 - Archive creation with tar and gzip
-- Error handling and partial-success reporting
+- Basic error handling and archive validation
 - Technical documentation and evidence validation
 
 ## Repository Structure
@@ -540,5 +444,4 @@ linux-system-information-collector/
 - The visible usernames, filenames, and system values are laboratory data retained intentionally.
 - Generated `_support-*` directories and `support-*.tar.gz` archives are excluded from Git.
 - Optional tools may need to be installed before a complete collection can run.
-- Exit status `2` means the archive exists but one or more collectors produced warnings.
 - Review every real support archive before sharing it because it may contain sensitive operational data.

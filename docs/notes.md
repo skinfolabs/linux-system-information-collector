@@ -12,11 +12,11 @@ The collector sets `umask 077`, which makes newly created data accessible only t
 
 ## Permissions and partial collection
 
-Many files under `/var/log` are readable only by privileged accounts. The script copies readable top-level `.log` files, skips inaccessible files, and records a warning instead of claiming an entirely successful collection. Running as root may collect more data, but it also increases the sensitivity of the resulting archive.
+Many files under `/var/log` are readable only by privileged accounts. The script copies readable top-level `.log` files and leaves inaccessible files out of the bundle. Running as root may collect more data, but it also increases the sensitivity of the resulting archive.
 
 ## Command availability
 
-The collector checks commands before running them. Common package sources include:
+The script expects the required commands to be installed. Common package sources include:
 
 - `util-linux`: `lscpu` and `lsblk`;
 - `procps`: `free` and `ps`;
@@ -26,7 +26,7 @@ The collector checks commands before running them. Common package sources includ
 - `iputils-ping`: `ping`;
 - `traceroute`: `traceroute`.
 
-Unavailable commands are recorded in their expected output files and counted as warnings, allowing the remaining collectors to finish.
+Standard error is redirected into each output file, so missing utilities and command failures remain visible during review.
 
 ## DNS and connectivity evidence
 
