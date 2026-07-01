@@ -9,22 +9,20 @@
 
 ## Overview
 
-This project builds a basic Bash support collector for Linux systems. The script copies top-level log files and gathers hardware details, operating-system information, account and process data, network configuration, and a connectivity test into a structured support directory.
+This project documents a basic Bash support-bundle collector for Linux systems. The script gathers readable log files, hardware details, operating-system information, account and process data, network configuration, and an ICMP connectivity test into a structured `_support` directory.
 
-The individual commands are first demonstrated manually so their purpose and output can be understood before automation. The final script runs the original laboratory command sequence, refreshes the fixed `_support` directory, and packages that directory in a timestamped `tar.gz` archive.
+The workflow is shown manually first, then automated in `scripts/script.sh`. The script refreshes the working directory on each run and packages the results as a timestamped `tar.gz` archive.
 
-From an operational and cybersecurity perspective, the project demonstrates why diagnostic data should be organized and reviewed before sharing. Support bundles can expose account names, process arguments, routes, DNS settings, and security-relevant logs. The repository therefore excludes generated bundles from version control, although the basic script itself does not apply custom file permissions or sanitize collected data.
+From an operational and security perspective, the project shows why support data must be organized and reviewed before sharing. A bundle can expose account names, process arguments, routes, DNS settings, and log content, so generated output is excluded from version control and treated as sensitive diagnostic material.
 
 ## Objectives
 
-- Create a predictable directory structure for Linux diagnostic data.
-- Collect hardware, operating-system, process, account, and network information.
-- Copy top-level `.log` files available to the account running the script.
+- Build a predictable `_support` directory for Linux diagnostics.
+- Collect logs, hardware, OS, account, process, and network evidence.
 - Record a four-packet ping test to Google Public DNS.
-- Package the collection in an archive whose filename contains a timestamp.
-- Clear the previous working directory before collecting new results.
-- Stop when a required command fails or is unavailable.
-- Explain the sensitivity and evidence limits of the generated bundle.
+- Refresh the working directory before each run.
+- Package the collection as a timestamped `tar.gz` archive.
+- Document the sensitivity and limits of the generated bundle.
 
 ## Project Roadmap
 
@@ -39,7 +37,7 @@ From an operational and cybersecurity perspective, the project demonstrates why 
 
 ## Lab Environment
 
-The workflow was demonstrated on a Kali Linux virtual machine. The repository preserves the original introductory script and its direct, sequential command structure.
+The workflow was demonstrated on a Kali Linux virtual machine. The repository preserves the original introductory script style: direct commands, clear output paths, and a sequential Bash flow.
 
 | Component | Description |
 |-----------|-------------|
@@ -54,6 +52,17 @@ The workflow was demonstrated on a Kali Linux virtual machine. The repository pr
 
 > The usernames, filenames, and system details visible in this repository belong to an isolated laboratory environment and are intentionally retained as project evidence. Real support archives should always be reviewed before they are shared.
 
+## Key Technical Terms
+
+| Term | Meaning in this project |
+|------|-------------------------|
+| Support bundle | A structured collection of logs and system information used for troubleshooting. |
+| Shebang | The `#!/bin/bash` line that tells Linux which interpreter should run the script. |
+| Append redirection | The `>>` operator writes command output to a file without overwriting existing content. |
+| `set -e` | A Bash option that stops the script when a required command exits with an error. |
+| `/var/log` | The standard Linux location for many system and application log files. |
+| `tar.gz` archive | A compressed archive format used to package the collected support directory. |
+
 ## Tools and Technologies
 
 - Kali Linux
@@ -67,25 +76,24 @@ The workflow was demonstrated on a Kali Linux virtual machine. The repository pr
 
 ## Implementation Walkthrough
 
-The walkthrough follows the dependency order of the collector. A workspace is prepared first, each information category is tested independently, the commands are assembled into a Bash script, and the resulting directory and archive are validated at the end.
+The walkthrough follows the collector's natural order: prepare the workspace, test each data source, assemble the Bash script, then validate the generated directory and archive.
 
 ---------
 
 ## Workspace and Log Collection
 
-The collector needs a predictable location before any diagnostic command writes output. Separating logs, hardware, operating-system, and network data makes the bundle easier to inspect and lets a support engineer locate the relevant evidence without reading one large mixed file.
+The collector needs a predictable location before any diagnostic command writes output. Separating logs, hardware, operating-system, and network data keeps the bundle readable and avoids one large mixed report.
 
-The manual exercise and the script both use a fixed `_support` directory. Before collecting new data, the script removes the previous working directory and recreates the category folders. The archive receives a timestamped name such as `support-2026-06-23_191500.tar.gz`.
+The manual exercise and the script both use a fixed `_support` directory. Before each run, the script removes the previous working directory and recreates the category folders. The archive receives a timestamped name such as `support-2026-06-23_191500.tar.gz`.
 
 > The script keeps the beginner-friendly `>>` redirection used in the original project. Removing `_support` at the beginning ensures that these operators write into new files instead of appending duplicate results from an earlier run.
 
-**Implemented controls:**
+**Implemented workflow:**
 
 - Created dedicated `Log`, `hardware`, `OS`, and `Network` directories.
 - Refreshed the fixed workspace before every collection.
-- Copied top-level `.log` files that the current account can access.
+- Copied top-level `.log` files from `/var/log`.
 - Created a separate text file for every hardware, OS, and network command.
-- Stopped execution when a required command failed.
 
 ### Create the support workspace
 
@@ -108,11 +116,11 @@ mkdir _support/Network
 
 ### Collect readable Linux logs
 
-Linux places many system and application records under `/var/log`. These files help support teams investigate startup failures, package activity, application errors, authentication events, and hardware or service problems.
+Linux stores many system and application records under `/var/log`. These files help investigate startup failures, package activity, application errors, authentication events, and service problems.
 
-Some logs are intentionally restricted to privileged accounts. The script uses `cp /var/log/*.log _support/Log` directly, so protected files may not be copied when it runs as a standard user. With `set -e` enabled, a failed copy stops the collection instead of producing an archive that silently lacks expected logs.
+The script uses `cp /var/log/*.log _support/Log` directly. If a protected file cannot be copied by the current account, `set -e` stops the collection instead of creating an archive that silently lacks expected logs.
 
-> Running the collector as root may increase log coverage, but it also increases the sensitivity of the resulting archive. Least privilege is preferable when the available user-readable logs are sufficient for the support task.
+> **Security Note:** Running the collector as root may increase log coverage, but it also increases the sensitivity of the resulting archive. Least privilege is preferable when user-readable logs are enough.
 
 ![Readable Linux log files](images/01-workspace-and-log-collection/02-readable-log-files.png)
 
@@ -122,13 +130,13 @@ Some logs are intentionally restricted to privileged accounts. The script uses `
 
 ## Hardware Information Collection
 
-Hardware inventory gives a support engineer a concise view of the system running the workload. CPU architecture, available memory, block devices, and connected USB peripherals can help explain performance limitations, storage layout, missing devices, and driver requirements.
+Hardware inventory provides a quick view of the system running the workload. CPU architecture, memory, block devices, and USB peripherals can help explain performance limits, storage layout, missing devices, and driver requirements.
 
 The manual exercise explores several hardware commands, while the original final script automates four of them: `lscpu`, `free -m`, `lsblk -d`, and `lsusb`. This keeps the implementation appropriate for an introductory Bash project.
 
 > `lsblk -d` lists block devices without expanding their partitions. It does not report mounted filesystem usage; `df -h` remains a useful manual follow-up when free space must be investigated.
 
-**Implemented controls:**
+**Implemented workflow:**
 
 - Captured CPU architecture with `lscpu`.
 - Recorded memory usage with `free -m`.
@@ -154,7 +162,7 @@ lsusb >> _support/hardware/USB_info.txt
 
 ### Review the hardware output files
 
-The generated files are listed from the workspace after the commands complete. Their presence confirms that the individual collectors produced artifacts that can be organized and included in the support archive.
+The generated files are listed after the commands complete. Their presence confirms that the individual collectors produced artifacts for the support archive.
 
 > File creation confirms that output was written, but an administrator should still inspect the content. Standard error is shown in the terminal, and `set -e` stops the script when a required command such as `lsusb` is unavailable.
 
@@ -166,13 +174,13 @@ The generated files are listed from the workspace after the commands complete. T
 
 ## Operating System and Account Inventory
 
-Operating-system data identifies the kernel and distribution responsible for device support, package availability, service behavior, and security updates. Process and account information adds the runtime context needed to investigate resource consumption or unexpected activity.
+Operating-system data identifies the kernel and distribution behind package availability, device support, service behavior, and security updates. Process and account information adds runtime context for resource usage or unexpected activity.
 
 The original script combines `uname -a` and `lsb_release -a` in `os_info.txt`. It also reads the username, UID, and GID fields from `/etc/passwd` and removes only the line beginning with `root`.
 
 > `/etc/passwd` is an account database, not a list of currently logged-in people. It includes service and system identities, so the intended account type must be defined before the output is interpreted.
 
-**Implemented controls:**
+**Implemented workflow:**
 
 - Recorded kernel and distribution information.
 - Recorded non-root account entries from `/etc/passwd`.
@@ -192,13 +200,13 @@ The workflow writes kernel and distribution details to `os_info.txt`, account fi
 
 ## Network Configuration and Diagnostics
 
-Network troubleshooting depends on more than a single connectivity test. Interface addresses establish local configuration, the routing table identifies the selected next hop, and resolver settings show where name-resolution requests are sent.
+Network troubleshooting requires more than a single connectivity test. Interface addresses show local configuration, the routing table identifies the next hop, and resolver settings show where DNS requests are sent.
 
 Ping measures ICMP echo reachability and round-trip time to `8.8.8.8`. Traceroute is demonstrated manually in the lab as an additional path-inspection command, but the original final script automates only ping.
 
 > A failed ping or incomplete traceroute does not prove that every network service is unavailable. Firewalls can block ICMP or traceroute probes while DNS, HTTPS, or other application traffic remains functional.
 
-**Implemented controls:**
+**Implemented workflow:**
 
 - Captured interface addresses with `ip addr show`.
 - Recorded the routing table with `ip route show`.
@@ -234,13 +242,13 @@ traceroute 8.8.4.4
 
 ## Bash Script Development
 
-Running each diagnostic manually is useful for learning, but it becomes repetitive. Bash automation places the demonstrated commands in one sequential workflow with predictable folders and filenames.
+Running each diagnostic manually is useful for learning, but it becomes repetitive. Bash automation turns the demonstrated commands into one repeatable workflow with predictable folders and filenames.
 
 The repository preserves the original introductory structure and uses Unix LF line endings. Two small safeguards were added: `set -e` stops execution after a failed required command, and `_support` is refreshed before collection. The remaining commands stay in their original sequence.
 
 > The `.sh` extension is conventional rather than mandatory. Direct execution depends on a valid shebang, Unix-compatible line endings, and execute permission; a CRLF shebang can fail with a `bad interpreter` error on Linux.
 
-**Implemented controls:**
+**Implemented workflow:**
 
 - Created an executable Bash script.
 - Used a fixed `_support` output directory.
@@ -265,7 +273,7 @@ chmod u+x scripts/script.sh
 
 ### Assemble the collection workflow
 
-The command sequence is written in Nano and grouped by information category. Hardware, OS, and network collectors write into their assigned directories before the archive is created.
+The command sequence is written in Nano and grouped by information category. Hardware, OS, and network collectors write to their assigned directories before the archive is created.
 
 The repository keeps the original structure and adds only the two safeguards described above. The complete implementation is available in [`scripts/script.sh`](scripts/script.sh).
 
@@ -351,13 +359,13 @@ echo "Support archive created: support-${timestamp}.tar.gz"
 
 ## Execution and Archive Validation
 
-The final stage runs the script and validates both forms of output: the uncompressed support directory and the compressed archive. The directory allows immediate inspection, while the archive provides one portable file for controlled transfer to a support engineer.
+The final stage validates both outputs: the uncompressed support directory and the compressed archive. The directory allows quick inspection, while the archive provides one portable file for controlled transfer.
 
 The script prints the timestamped archive name after running `tar`. Generated directories and archives are excluded through `.gitignore`, preventing operational support data from being committed accidentally.
 
 > With `set -e`, a failed required command prevents the later archive step from running. The generated files should still be reviewed to confirm that their contents are useful and complete.
 
-**Implemented controls:**
+**Implemented workflow:**
 
 - Executed the collector as a Bash script.
 - Stopped the workflow when a required command failed.
@@ -369,7 +377,7 @@ The script prints the timestamped archive name after running `tar`. Generated di
 
 The execution result shows `script.sh`, the refreshed `_support` directory, and a `support-*.tar.gz` archive. The script clears the source directory automatically before each collection, while timestamped archive names preserve separately packaged runs.
 
-> The archive is intentionally treated as sensitive diagnostic material. It should be transferred only through an approved channel and removed according to the organization's support-data retention policy.
+> **Security Note:** The archive should be treated as sensitive diagnostic material because it can contain logs, account names, process arguments, routes, DNS settings, and host details.
 
 ```bash
 ./scripts/script.sh
@@ -391,19 +399,18 @@ The tree view confirms that the original support bundle separates hardware, logs
 
 ## Testing and Verification
 
-- Verified the supplied workflow against all retained laboratory screenshots.
-- Confirmed the repository script passes `bash -n` syntax validation.
+- Verified the workflow against the retained laboratory screenshots.
+- Confirmed the script passes `bash -n` syntax validation.
 - Confirmed the script uses Unix LF line endings.
-- Confirmed that the embedded source matches `scripts/script.sh`.
-- Verified that the documented output tree matches the original commands.
-- Confirmed that generated support data is excluded from Git.
-- Verified all 11 published images, captions, relative links, and manifest entries.
+- Confirmed the embedded source matches `scripts/script.sh`.
+- Confirmed generated support data is excluded from Git.
+- Verified all 11 image links, captions, relative links, and manifest entries.
 
 The screenshots demonstrate the original collection and archive workflow on Kali Linux. A fresh Linux execution is required to regenerate the bundle on another host.
 
 ## Results
 
-The project converts a manual Linux troubleshooting checklist into a reusable support-bundle collector. The resulting archive combines hardware, OS, account, process, network, connectivity, and available top-level log evidence while keeping each category easy to inspect.
+The project converts a manual Linux troubleshooting checklist into a reusable support-bundle collector. The archive combines hardware, OS, account, process, network, connectivity, and available top-level log evidence while keeping each category easy to inspect.
 
 The implementation demonstrates basic command sequencing, output redirection, directory organization, failure handling, and archive creation. Its permission and collection limitations are documented openly in [`docs/notes.md`](docs/notes.md).
 

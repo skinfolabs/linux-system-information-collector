@@ -2,13 +2,13 @@
 
 ## Laboratory data
 
-The screenshots contain intentionally retained laboratory information, including the Kali Linux username `oxy`, filenames, process context, and local system details. These values belong to an isolated training environment and are included as implementation evidence.
+The screenshots contain intentionally retained laboratory information, including the Kali Linux username `oxy`, filenames, process context, and local system details. These values belong to an isolated training environment and are kept as implementation evidence.
 
-The generated support bundle can contain logs, account names, process arguments, interface addresses, routes, and DNS settings. A real bundle should be reviewed before it is shared outside the administration team.
+The generated support bundle can contain logs, account names, process arguments, interface addresses, routes, and DNS settings. A real bundle should be reviewed before it is shared outside an approved support workflow.
 
 ## Output handling
 
-The original collector uses the current shell's default file permissions and does not set a restrictive `umask` or archive mode. Review and restrict access to the generated directory and archive before transferring real support data. The repository `.gitignore` prevents `_support/` and timestamped archives from being committed accidentally.
+The collector uses the current shell's default file permissions and does not set a restrictive `umask` or archive mode. Review and restrict access to the generated directory and archive before transferring real support data. The repository `.gitignore` prevents `_support/` and timestamped archives from being committed accidentally.
 
 ## Permissions and partial collection
 
@@ -25,7 +25,7 @@ The script expects the required commands to be installed. Common package sources
 - `iputils-ping`: `ping`;
 - `lsb-release`: `lsb_release`.
 
-The script assumes these tools are present. If a required utility such as `lsusb` or `lsb_release` is missing, Bash displays the error and `set -e` stops execution. Standard error remains visible in the terminal rather than being written into the report files.
+The script assumes these tools are present. If a required utility such as `lsusb` or `lsb_release` is missing, Bash displays the error and `set -e` stops execution. Standard error remains visible in the terminal instead of being written into the report files.
 
 ## DNS and connectivity evidence
 
@@ -35,7 +35,7 @@ The ping result demonstrates only the ICMP echo traffic allowed by the tested pa
 
 ## Validation scope
 
-The supplied lab evidence demonstrates directory creation, command execution, file generation, script editing, archive creation, and the resulting support tree. The repository script has also passed Bash syntax validation. A fresh run on a Linux host is required to regenerate the bundle.
+The supplied lab evidence demonstrates directory creation, command execution, file generation, script editing, archive creation, and the resulting support tree. The repository script also passes Bash syntax validation. A fresh run on a Linux host is required to regenerate the bundle.
 
 ## Repeated execution
 

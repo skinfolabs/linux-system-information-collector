@@ -58,5 +58,4 @@ chmod u+x scripts/script.sh
 ./scripts/script.sh
 ```
 
-The script uses `set -e`, so a missing required command or another command failure stops execution before archive creation. Review the terminal output, generated files, and archive contents after each successful run.
-
+The script uses `set -e`, so a missing required command or another command failure stops execution before archive creation. After a successful run, review the terminal output, generated files, and archive contents before sharing the bundle.
