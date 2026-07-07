@@ -427,29 +427,6 @@ The implementation demonstrates basic command sequencing, output redirection, di
 - Sequential Bash commands and output redirection
 - Technical documentation and evidence validation
 
-## Repository Structure
-
-```text
-linux-system-information-collector/
-|-- README.md
-|-- LICENSE
-|-- IMAGE_MANIFEST.md
-|-- .gitignore
-|-- .gitattributes
-|-- docs/
-|   |-- commands.md
-|   `-- notes.md
-|-- scripts/
-|   `-- script.sh
-`-- images/
-    |-- 01-workspace-and-log-collection/
-    |-- 02-hardware-information/
-    |-- 03-operating-system-information/
-    |-- 04-network-diagnostics/
-    |-- 05-script-development/
-    `-- 06-execution-and-validation/
-```
-
 ## Notes
 
 - The visible usernames, filenames, and system values are laboratory data retained intentionally.
